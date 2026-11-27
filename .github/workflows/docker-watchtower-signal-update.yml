@@ -24,6 +24,6 @@ jobs:
 
       - name: Trigger Watchtower Update
         run: |
-          curl -X POST \
+          curl --fail-with-body --show-error --silent -X POST \
             -H "Authorization: Bearer $BEARER_TOKEN" \
             "$WATCHTOWER_BASE_URL/v1/update"

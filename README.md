@@ -52,3 +52,21 @@ For values the build needs but the context should not carry:
 Read them with `ARG` in the Dockerfile. Declare the `ARG` *below* your dependency install step. A value that changes every commit invalidates every layer under it, so an `ARG` placed above `RUN npm ci` forces a reinstall on every build.
 
 Made by [Wouter ten Brinke](https://woutertenbrinke.nl), with a [write-up of the project](https://woutertenbrinke.nl/projects/workflow-templates) on my site.
+
+## Watchtower update trigger
+
+`docker-watchtower-signal-update.yml` asks a Watchtower HTTP API to pull new images, typically as a
+job after `docker-build-and-push-github.yml`:
+
+```yaml
+  deploy:
+    needs: docker-build
+    uses: wtb04/Workflow-Templates/.github/workflows/docker-watchtower-signal-update.yml@main
+    with:
+      watchtower_base_url: https://{watchtower host}
+    secrets:
+      bearer_token: ${{ secrets.WATCHTOWER_BEARER_TOKEN }}
+```
+
+The job fails when Watchtower answers with an error, for example a wrong token or an unreachable
+host, so a deploy that did not land shows as a failed run.
