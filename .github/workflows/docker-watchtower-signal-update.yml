@@ -7,6 +7,11 @@ on:
         description: 'Base URL of Watchtower (e.g. http://yourhost:8080)'
         required: true
         type: string
+      image:
+        description: 'Only update containers running this image (e.g. ghcr.io/owner/app:latest); empty updates every container Watchtower watches'
+        required: false
+        type: string
+        default: ''
     secrets:
       bearer_token:
         required: true
@@ -17,6 +22,7 @@ jobs:
     env:
       WATCHTOWER_BASE_URL: ${{ inputs.watchtower_base_url }}
       BEARER_TOKEN: ${{ secrets.bearer_token }}
+      IMAGE: ${{ inputs.image }}
 
     steps:
       - name: Mask the token
@@ -24,6 +30,12 @@ jobs:
 
       - name: Trigger Watchtower Update
         run: |
-          curl --fail-with-body --show-error --silent -X POST \
+          response=$(curl --fail-with-body --show-error --silent -X POST \
             -H "Authorization: Bearer $BEARER_TOKEN" \
-            "$WATCHTOWER_BASE_URL/v1/update"
+            ${IMAGE:+--url-query "image=$IMAGE"} \
+            "$WATCHTOWER_BASE_URL/v1/update") || { echo "$response"; exit 1; }
+          echo "$response"
+          # An app that moved to another host is updated by that host's own poll.
+          if [ -n "$IMAGE" ] && [ "$(echo "$response" | jq '.summary.scanned')" = 0 ]; then
+            echo "::warning::No container runs $IMAGE behind $WATCHTOWER_BASE_URL; the host it runs on picks it up by polling."
+          fi
